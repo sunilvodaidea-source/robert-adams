@@ -181,9 +181,11 @@ async function savePosts(){
     }
 
   } catch(e){
-    console.log(e);
-  }
-
+  console.error("Save Posts Error:", e);
+  alert("ಪೋಸ್ಟ್ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: " + e.message);
+} finally {
+  isSaving = false;
+}
   isSaving = false;
 }
 function loadPosts(){
