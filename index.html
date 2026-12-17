@@ -520,23 +520,37 @@ fb1.onload = function(){
         measurementId: "G-C6FHBG20WJ"
       };
 
-      if (!firebase.apps.length) {
-        firebase.initializeApp(firebaseConfig);
-      }
+    
+if (!firebase.apps.length) {
+  firebase.initializeApp(firebaseConfig);
+}
 
-      window.auth = firebase.auth();
-      window.db = firebase.firestore();
+window.auth = firebase.auth();
+window.db = firebase.firestore();
 
-      console.log("Firebase Connected!");
+console.log("Firebase Connected!");
 
-window.auth.onAuthStateChanged(async function(user){
+window.auth.onAuthStateChanged(async function(user) {
 
-  console.log("LOGIN USER:", user ? user.email : "Not logged in");
+  if (user) {
+    console.log("LOGIN USER:", user.email);
+    console.log("UID:", user.uid);
 
-  await loadPhotos();
-  loadPosts();
+    await loadPhotos();
 
-});      
+    if (typeof loadPosts === "function") {
+      await loadPosts();
+    } else {
+      console.error("loadPosts function not found!");
+    }
+
+  } else {
+    console.log("LOGIN USER: Not logged in");
+    console.log("UID: No UID");
+  }
+
+});
+
 window.auth.onAuthStateChanged(function(user){
 
   if(user){
