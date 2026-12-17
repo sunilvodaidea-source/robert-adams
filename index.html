@@ -14,11 +14,43 @@
 .center{flex:1;min-width:0}.center h2{font-size:28px;margin:0 0 14px;color:#000;border:0}
 .right{width:290px;flex-shrink:0;border:1px solid #ddd;height:fit-content}
 .r-head{text-align:center;padding:9px;font-weight:bold;font-size:15px;background:#f9e8a8}
-.photo-box{background:#ededed;height:270px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;position:relative}
-.photo-box img{width:100%;height:100%;object-fit:cover;display:none}
-.photo-box.has-photo img{display:block}
-.photo-box .add-txt{font-size:28px;color:#888}
-.photo-box.has-photo .add-txt{display:none}
+
+.photo-box,
+.my-photo-box {
+  background: #ededed;
+  height: 270px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  position: relative;
+}
+
+.photo-box img,
+.my-photo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: none;
+}
+
+.photo-box.has-photo img,
+.my-photo-box.has-photo img {
+  display: block;
+}
+
+.photo-box .add-txt,
+.my-photo-box .add-txt {
+  font-size: 28px;
+  color: #888;
+}
+
+.photo-box.has-photo .add-txt,
+.my-photo-box.has-photo .add-txt {
+  display: none;
+}
+
 .r-table{width:100%;font-size:13.5px;border-collapse:collapse}.r-table td{padding:8px;vertical-align:top}
 .editor-box{border:1px solid #ddd;padding:12px 4px;background:#f9f9f9;text-align:center}
 .my-photo-box{width:110px;height:110px;margin:10px auto 0;border-radius:50%;background:#e8e8e8;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;position:relative}
