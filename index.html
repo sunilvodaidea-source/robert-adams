@@ -502,6 +502,9 @@ let loginInProgress = false;
 
 
 
+
+let loginInProgress = false;
+
 function openAdmin(){
   if(loginInProgress) return;
 
@@ -514,9 +517,9 @@ function openAdmin(){
       const user = result.user;
 
       if(!user || user.email !== EDITOR_MAIL){
-        window.auth.signOut();
-        alert("ಈ Google ಖಾತೆಗೆ Admin ಅನುಮತಿ ಇಲ್ಲ!");
-        return;
+        return window.auth.signOut().then(function(){
+          alert("ಈ Google ಖಾತೆಗೆ Admin ಅನುಮತಿ ಇಲ್ಲ!");
+        });
       }
 
       closeAdmin();
@@ -537,71 +540,6 @@ function openAdmin(){
 }
 
 
-      closeAdmin();
-      setLock(false);
-
-      onsole.log("Admin:", user.email);
-      console.log("UID:", user.uid);
-
-      loadPosts();
-    })
-    .catch(function(error){
-      console.error("Login Error:", error);
-      alert("Google Login ಸಮಸ್ಯೆ: " + error.message);
-    });
-}
-
-    .catch(function(error){
-
-      console.error("Login Error:", error);
-      alert("Google Login ಸಮಸ್ಯೆ: " + error.message);
-
-    })
-
-    .finally(function(){
-
-      loginInProgress = false;
-
-    });
-}
-
-
-      closeAdmin();
-      setLock(false);
-
-      console.log("Admin:", user.email);
-      console.log("UID:", user.uid);
-
-      await loadPosts();
-
-    })
-    .catch(function(error){
-
-      console.error("Login Error:", error);
-
-      alert("Google Login ಸಮಸ್ಯೆ: " + error.message);
-
-    })
-    .finally(function(){
-
-      loginInProgress = false;
-
-    });
-}
-
-      closeAdmin();
-      setLock(false);
-
-      console.log("Admin:", user.email);
-      console.log("UID:", user.uid);
-
-      loadPosts();
-    })
-    .catch(function(error){
-      console.error("Login Error:", error);
-      alert("Google Login ಸಮಸ್ಯೆ: " + error.message);
-    });
-}
 
 
 function toggleEdit(){
