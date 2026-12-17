@@ -159,19 +159,53 @@ async function savePhotos(){
     alert("ಫೋಟೋ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: "+e.message);
   }
 }
-function loadPosts(){
-  isLoading=true;
-  document.getElementById('posts').innerHTML = "";
-  if(!window.db){ loadLocalPosts(); return; }
-  window.db.collection('robertPosts').get().then(function(snap){
-    if(snap.empty){ createPost(null); isLoading=false; return; }
-    snap.forEach(function(doc){
-      createPost(doc.data());
-    });
-    updateAdminStats();
-    setTimeout(function(){isLoading=false; fixMobileHeader();},1000);
-  }).catch(function(){ loadLocalPosts(); });
+  
+async function loadPhotos(){
+  try{
+    let data = null;
+
+    if(window.db){
+      const doc = await window.db.collection('siteSettings')
+        .doc('profilePhotos').get();
+
+      if(doc.exists){
+        data = doc.data();
+      }
+    }
+
+    if(data){
+      if(data.robertPhoto && data.robertPhoto.length > 100){
+        document.getElementById('preview').src = data.robertPhoto;
+        document.getElementById('robertBox').classList.add('has-photo');
+      }
+
+      if(data.chinPhoto && data.chinPhoto.length > 100){
+        document.getElementById('preview2').src = data.chinPhoto;
+        document.getElementById('chinBox').classList.add('has-photo');
+      }
+
+      localStorage.setItem('robertPhoto', data.robertPhoto || '');
+      localStorage.setItem('chinPhoto', data.chinPhoto || '');
+    }
+  }catch(e){
+    console.error("Load Photos Error:", e);
+
+    // Firebase ಲಭ್ಯವಿಲ್ಲದಿದ್ದರೆ ಸ್ಥಳೀಯ ಫೋಟೋ ತೋರಿಸು
+    let r = localStorage.getItem('robertPhoto');
+    let c = localStorage.getItem('chinPhoto');
+
+    if(r && r.length > 100){
+      document.getElementById('preview').src = r;
+      document.getElementById('robertBox').classList.add('has-photo');
+    }
+
+    if(c && c.length > 100){
+      document.getElementById('preview2').src = c;
+      document.getElementById('chinBox').classList.add('has-photo');
+    }
+  }
 }
+
 function loadLocalPosts(){
  let raw=localStorage.getItem('robertPosts');
  document.getElementById('posts').innerHTML="";
