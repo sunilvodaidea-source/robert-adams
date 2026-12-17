@@ -496,6 +496,9 @@ function likeThis(btn){let p=btn.closest('.post'); let lc=p.querySelector('.like
 function addCmt(btn){let p=btn.closest('.post'); let inp=p.querySelector('.cmt-box input'); let v=inp.value.trim(); if(!v)return; let x=document.createElement('div'); x.textContent=v; p.querySelector('.cmt-list').appendChild(x); inp.value=""; savePosts();}
 
 
+
+let loginInProgress = false;
+
 function openAdmin(){
 
   if(loginInProgress) return;
@@ -505,6 +508,7 @@ function openAdmin(){
   const provider = new firebase.auth.GoogleAuthProvider();
 
   window.auth.signInWithPopup(provider)
+
     .then(async function(result){
 
       const user = result.user;
@@ -514,6 +518,31 @@ function openAdmin(){
         alert("ಈ Google ಖಾತೆಗೆ Admin ಅನುಮತಿ ಇಲ್ಲ!");
         return;
       }
+
+      closeAdmin();
+      setLock(false);
+
+      console.log("Admin:", user.email);
+      console.log("UID:", user.uid);
+
+      await loadPosts();
+
+    })
+
+    .catch(function(error){
+
+      console.error("Login Error:", error);
+      alert("Google Login ಸಮಸ್ಯೆ: " + error.message);
+
+    })
+
+    .finally(function(){
+
+      loginInProgress = false;
+
+    });
+}
+
 
       closeAdmin();
       setLock(false);
