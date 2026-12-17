@@ -162,6 +162,7 @@ async function savePhotos(){
   
 async function loadPhotos(){
   try{
+    console.log("LOAD PHOTOS STARTED");
     let data = null;
 
     if(window.db){
@@ -174,6 +175,7 @@ async function loadPhotos(){
     }
 
     if(data){
+      console.log("PROFILE PHOTO DATA:", !!data.robertPhoto, !!data.chinPhoto);
       if(data.robertPhoto && data.robertPhoto.length > 100){
         document.getElementById('preview').src = data.robertPhoto;
         document.getElementById('robertBox').classList.add('has-photo');
