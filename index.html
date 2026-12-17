@@ -136,10 +136,7 @@ function findDup(){
   alert(dup ? dup+" Duplicate ಸಿಕ್ತು! ಕೆಂಪು ಬಾರ್ಡರ್ ಇರೋದು ಡೂಪ್ಲಿಕೇಟ್!" : "ಡೂಪ್ಲಿಕೇಟ್ ಇಲ್ಲ ದೊರೆ! ಎಲ್ಲಾ ಬೇರೆ ಬೇರೆ!");
 }
 function savePhotos(){try{localStorage.setItem('robertPhoto',document.getElementById('preview').src);localStorage.setItem('chinPhoto',document.getElementById('preview2').src);}catch(e){}}
-function loadPhotos(){
-  let r=localStorage.getItem('robertPhoto'); if(r && r.length>100){let im=document.getElementById('preview'); im.src=r; document.getElementById('robertBox').classList.add('has-photo');}
-  let c=localStorage.getItem('chinPhoto'); if(c && c.length>100){let im=document.getElementById('preview2'); im.src=c; document.getElementById('chinBox').classList.add('has-photo');}
-}
+
 async function savePhotos(){
   try{
     const data = {
