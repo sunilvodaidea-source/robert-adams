@@ -191,7 +191,19 @@ async function savePhotos(){
     alert("ಫೋಟೋ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: "+e.message);
   }
 }
-  
+  function startPhotoSync() {
+  if (window.db) {
+    loadPhotos();
+  } else {
+    setTimeout(startPhotoSync, 500);
+  }
+}
+
+if (document.readyState === 'complete') {
+  startPhotoSync();
+} else {
+  window.addEventListener('load', startPhotoSync);
+}
 async function loadPhotos(){
   try{
     console.log("LOAD PHOTOS STARTED");
