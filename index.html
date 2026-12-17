@@ -344,12 +344,37 @@ function toggleEdit(){
   pendingPhoto=null; openAdmin();
 }
 function closeAdmin(){pendingPhoto=null; document.getElementById('adminModal').classList.remove('open');}
-function checkAdmin(){
-  let v=document.getElementById('adminInput').value.trim().toLowerCase();
-  if(v!==EDITOR_MAIL){alert("Wrong"); return;}
-  closeAdmin(); setLock(false);
-  if(pendingPhoto){let id=pendingPhoto; pendingPhoto=null; setTimeout(()=>document.getElementById(id).click(),100);}
+
+async function checkAdmin(){
+  const provider = new firebase.auth.GoogleAuthProvider();
+
+  try {
+    const result = await window.auth.signInWithPopup(provider);
+    const user = result.user;
+
+    if (!user || user.email !== EDITOR_MAIL) {
+      await window.auth.signOut();
+      alert("ಈ Google ಖಾತೆಗೆ Admin ಅನುಮತಿ ಇಲ್ಲ!");
+      return;
+    }
+
+    closeAdmin();
+    setLock(false);
+
+    if (pendingPhoto) {
+      const id = pendingPhoto;
+      pendingPhoto = null;
+      setTimeout(() => document.getElementById(id).click(), 100);
+    }
+
+    console.log("Admin Login:", user.email, user.uid);
+
+  } catch (error) {
+    console.error("Google Login Error:", error);
+    alert("Login ಸಮಸ್ಯೆ: " + error.message);
+  }
 }
+
 function setLock(lock){isEditing=!lock; document.body.className=lock?"locked":"editing"; document.getElementById('loginBtn').innerText=lock?"🔑":"🔓"; document.getElementById('loginBtn').className=lock?"":"unlocked"; updateAdminStats();}
 function pickPhoto(id){
   if(!isEditing){ pendingPhoto=id; openAdmin(); return; }
