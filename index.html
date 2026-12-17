@@ -522,12 +522,16 @@ function openAdmin(){
       closeAdmin();
       setLock(false);
 
-      console.log("Admin:", user.email);
+      onsole.log("Admin:", user.email);
       console.log("UID:", user.uid);
 
-      await loadPosts();
-
+      loadPosts();
     })
+    .catch(function(error){
+      console.error("Login Error:", error);
+      alert("Google Login ಸಮಸ್ಯೆ: " + error.message);
+    });
+}
 
     .catch(function(error){
 
