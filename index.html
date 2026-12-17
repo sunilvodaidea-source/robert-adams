@@ -209,7 +209,9 @@ function loadLocalPosts(){
  if(raw){try{let arr=JSON.parse(raw); if(arr.length){arr.forEach(d=>createPost(d)); updateAdminStats(); setTimeout(function(){isLoading=false; fixMobileHeader();},1000); return;}}catch(e){}}
  createPost(null); updateAdminStats(); setTimeout(function(){isLoading=false;},1000);
 }
-function createPost(data){
+function createPost(data, docId=null){
+  let div=document.createElement('div'); div.className='post';
+  div.dataset.docId = docId || "";
   let d=data||{text:"",photo:"",date:"📅 "+nowStr(),likes:0,liked:false,cmts:[]};
   let div=document.createElement('div'); div.className='post';
   div.innerHTML='<div class="post-photo"></div><div class="new" contenteditable="true"></div><div class="post-date"></div><input type="file" accept="image/*" hidden class="post-file"><div class="like-row"><button class="like-btn" onclick="likeThis(this)">👍 Like</button><span class="like-count" data-n="0">0</span></div><div class="cmt-list"></div><div class="cmt-box"><input placeholder="Comment..."><button onclick="addCmt(this)">➤</button></div><div class="audio-row"><button type="button" onclick="speakPost(this)">🔊 ಬರಹ ಕೇಳಿ</button><button type="button" onclick="pausePostAudio()">⏸ Pause / Resume</button><button type="button" class="stop-audio" onclick="stopPostAudio()">⏹ Stop</button></div><div class="post-actions"><button onclick="pickPostPhoto(this)">📷 Upload Photo</button><button onclick="addMegaLink(this)">🔗 Add Mega Link</button><button onclick="removePostPhoto(this)">Delete Photo</button><button onclick="submitPost(this)">Submit Post</button><button class="del-post" onclick="deletePost(this)">Delete Post</button></div>';
