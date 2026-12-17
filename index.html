@@ -320,7 +320,9 @@ async function savePosts(){
 
       const data = {
         text: post.querySelector('.new').innerHTML,
-        photo: photo ? photo.src : "",
+        photo: photo
+  ? (photo.dataset.megaLink || photo.src)
+  : "",
         date: post.querySelector('.post-date').textContent,
         likes: Number(likes?.dataset.n || 0),
         liked: likeBtn?.classList.contains('liked') || false,
