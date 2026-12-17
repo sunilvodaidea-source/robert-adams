@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://robert-adams.vercel.app//sitemap.xml
