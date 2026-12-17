@@ -518,8 +518,9 @@ async function addMegaProfilePhoto(inputId, previewId, boxId, label){
           box.innerHTML="";
           const preview=document.createElement("img");
           preview.src=dataUrl;
-          box.appendChild(preview);
-          savePosts();
+          preview.dataset.megaLink = link.trim();
+box.appendChild(preview);
+savePosts();
           URL.revokeObjectURL(objectUrl);
           resolve();
         }catch(e){URL.revokeObjectURL(objectUrl);reject(e);}
