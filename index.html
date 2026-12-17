@@ -488,11 +488,7 @@ function compressImage(file,cb){if(!file)return; let r=new FileReader(); r.onloa
 document.getElementById('myphoto').onchange=function(e){compressImage(e.target.files[0],function(url){let im=document.getElementById('preview'); im.src=url; document.getElementById('robertBox').classList.add('has-photo'); savePhotos();});};
 document.getElementById('myphoto2').onchange=function(e){compressImage(e.target.files[0],function(url){let im=document.getElementById('preview2'); im.src=url; document.getElementById('chinBox').classList.add('has-photo'); savePhotos();});};
 document.getElementById('adminInput').addEventListener('keydown',function(e){if(e.key==='Enter') checkAdmin();});
-loadPhotos();
 
-if(!window.db){
-   loadLocalPosts();
-}
 
 
 // --- FIREBASE START ---
@@ -533,7 +529,14 @@ fb1.onload = function(){
 
       console.log("Firebase Connected!");
 
-      
+window.auth.onAuthStateChanged(async function(user){
+
+  console.log("LOGIN USER:", user ? user.email : "Not logged in");
+
+  await loadPhotos();
+  loadPosts();
+
+});      
 window.auth.onAuthStateChanged(function(user){
 
   if(user){
