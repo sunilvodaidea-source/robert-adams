@@ -140,58 +140,24 @@ function loadPhotos(){
   let r=localStorage.getItem('robertPhoto'); if(r && r.length>100){let im=document.getElementById('preview'); im.src=r; document.getElementById('robertBox').classList.add('has-photo');}
   let c=localStorage.getItem('chinPhoto'); if(c && c.length>100){let im=document.getElementById('preview2'); im.src=c; document.getElementById('chinBox').classList.add('has-photo');}
 }
-async function savePosts(){
+async function savePhotos(){
+  try{
+    const data = {
+      robertPhoto: document.getElementById('preview').src,
+      chinPhoto: document.getElementById('preview2').src
+    };
 
-  if(isLoading) return;
-  if(isSaving) return;
-
-  isSaving = true;
-
-  try {
-
-    let arr=[];
-
-    document.querySelectorAll('.post').forEach(p=>{
-      let img=p.querySelector('.post-photo img');
-
-      arr.push({
-        text:p.querySelector('.new').innerHTML,
-        photo:img?img.src:"",
-        date:p.querySelector('.post-date')?.textContent || "",
-        likes:parseInt(p.querySelector('.like-count')?.dataset.n || 0),
-        liked:p.querySelector('.like-btn')?.classList.contains('liked') || false,
-        cmts:[...p.querySelectorAll('.cmt-list div')].map(x=>x.textContent)
-      });
-    });
-
-    localStorage.setItem('robertPosts',JSON.stringify(arr));
-
-    updateAdminStats();
+    localStorage.setItem('robertPhoto',data.robertPhoto);
+    localStorage.setItem('chinPhoto',data.chinPhoto);
 
     if(window.db){
-
-      let snap = await window.db.collection('robertPosts').get();
-
-      let dels=[];
-
-      snap.forEach(doc=>{
-        dels.push(doc.ref.delete());
-      });
-
-      await Promise.all(dels);
-
-      for(const d of arr){
-        await window.db.collection('robertPosts').add(d);
-      }
+      await window.db.collection('siteSettings')
+        .doc('profilePhotos').set(data);
     }
-
-  } catch(e){
-  console.error("Save Posts Error:", e);
-  alert("ಪೋಸ್ಟ್ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: " + e.message);
-} finally {
-  isSaving = false;
-}
-  isSaving = false;
+  }catch(e){
+    console.error("Save Photos Error:",e);
+    alert("ಫೋಟೋ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: "+e.message);
+  }
 }
 function loadPosts(){
   isLoading=true;
