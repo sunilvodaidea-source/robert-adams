@@ -364,6 +364,8 @@ loadPhotos();
 if(!window.db){
    loadLocalPosts();
 }
+
+<script>
 // --- FIREBASE START ---
 var fb1 = document.createElement('script');
 fb1.src = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js';
@@ -371,32 +373,49 @@ document.head.appendChild(fb1);
 
 fb1.onload = function(){
 
-  // AUTH SDK
   var authScript = document.createElement('script');
   authScript.src = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js';
   document.head.appendChild(authScript);
 
   authScript.onload = function(){
 
-    // FIRESTORE SDK
     var fb2 = document.createElement('script');
     fb2.src = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js';
     document.head.appendChild(fb2);
 
     fb2.onload = function(){
 
-      // ನಿಮ್ಮ ಈಗಿನ firebaseConfig ಇಲ್ಲಿಯೇ ಇರಲಿ
+      var firebaseConfig = {
+        apiKey: "AIzaSyAuMJiqUtPPnCMszraRP0Ur9BpAotLsxQw",
+        authDomain: "robert-adams-44eea.firebaseapp.com",
+        projectId: "robert-adams-44eea",
+        storageBucket: "robert-adams-44eea.firebasestorage.app",
+        messagingSenderId: "876496951627",
+        appId: "1:876496951627:web:c26446586741bcf8e7f0ce",
+        measurementId: "G-C6FHBG20WJ"
+      };
 
-      // firebase.initializeApp(firebaseConfig);
-      // window.auth = firebase.auth();
-      // window.db = firebase.firestore();
+      if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
 
-      // ನಿಮ್ಮ ಉಳಿದ ಕೋಡ್ ಇಲ್ಲಿ ಮುಂದುವರಿಯಲಿ
+      window.auth = firebase.auth();
+      window.db = firebase.firestore();
+
+      console.log("Firebase Connected!");
+
+      window.auth.onAuthStateChanged(function(user){
+        console.log("LOGIN USER:", user ? user.email : "Not logged in");
+        console.log("UID:", user ? user.uid : "No UID");
+        loadPosts();
+      });
 
     };
   };
 };
 // --- FIREBASE END ---
+
+
 </script>
 </body>
 </html>
