@@ -334,15 +334,48 @@ function removePostPhoto(btn){if(!confirm("Photo Delete ಮಾಡಲಾ?"))retur
 function addPost(){let el=createPost(null); savePosts(); el.scrollIntoView({behavior:'smooth'}); el.querySelector('.new').focus();}
 function likeThis(btn){let p=btn.closest('.post'); let lc=p.querySelector('.like-count'); let n=parseInt(lc.dataset.n||0); if(btn.classList.contains('liked')){btn.classList.remove('liked'); n--;}else{btn.classList.add('liked'); n++;} lc.dataset.n=n; lc.textContent=n; savePosts();}
 function addCmt(btn){let p=btn.closest('.post'); let inp=p.querySelector('.cmt-box input'); let v=inp.value.trim(); if(!v)return; let x=document.createElement('div'); x.textContent=v; p.querySelector('.cmt-list').appendChild(x); inp.value=""; savePosts();}
+
 function openAdmin(){
-  document.getElementById('adminInput').value="";
-  document.getElementById('adminModal').classList.add('open');
-  setTimeout(()=>document.getElementById('adminInput').focus(),100);
+  const provider = new firebase.auth.GoogleAuthProvider();
+
+  window.auth.signInWithPopup(provider)
+    .then(async function(result){
+      const user = result.user;
+
+      if(!user || user.email !== EDITOR_MAIL){
+        await window.auth.signOut();
+        alert("ಈ Google ಖಾತೆಗೆ Admin ಅನುಮತಿ ಇಲ್ಲ!");
+        return;
+      }
+
+      closeAdmin();
+      setLock(false);
+
+      console.log("Admin:", user.email);
+      console.log("UID:", user.uid);
+
+      loadPosts();
+    })
+    .catch(function(error){
+      console.error("Login Error:", error);
+      alert("Google Login ಸಮಸ್ಯೆ: " + error.message);
+    });
 }
+
+
 function toggleEdit(){
-  if(isEditing){ if(confirm("Logout ಮಾಡಲಾ?")) setLock(true); return;}
-  pendingPhoto=null; openAdmin();
+  if(isEditing){
+    if(confirm("Logout ಮಾಡಲಾ?")){
+      window.auth.signOut().then(function(){
+        setLock(true);
+      });
+    }
+    return;
+  }
+  pendingPhoto=null;
+  openAdmin();
 }
+
 function closeAdmin(){pendingPhoto=null; document.getElementById('adminModal').classList.remove('open');}
 
 async function checkAdmin(){
