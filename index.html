@@ -79,11 +79,15 @@ body.editing .dup-btn{display:block}
 <div class="main">
 <div class="left">
 <div class="editor-box"><div>ವೆಬ್ ಪೇಜ್ ಸಂಪಾದಕರು :</div><div style="font-weight:bold">ಚಿನ್ವತ</div><div style="font-size:14px;color:#1a4fc0">sunilvodaidea@gmail.com</div>
-<div class="my-photo-box" id="chinBox" onclick="pickPhoto('myphoto2')"><span class="add-txt">+</span><img id="preview2"></div><input type="file" id="myphoto2" accept="image/*" hidden></div></div>
+
+<div class="my-photo-box" id="chinBox" onclick="addMegaProfilePhoto('myphoto2','preview2','chinBox','ಚಿನ್ವತ')"><span class="add-txt">+</span><img id="preview2"></div><input type="file" id="myphoto2" accept="image/*" hidden></div></div>
+
 <div class="center"><h2>ರಾಬರ್ಟ್ ಆಡಮ್ಸ್ ಬರಹಗಳು</h2><div id="posts"></div><button class="plus-btn" onclick="addPost()">+ Add Page</button><div class="admin-stats" id="adminStats">Total Posts: 0 | Total Data Used: 0 KB</div><button class="dup-btn" onclick="findDup()">🔍 Duplicate Check ಮಾಡಿ</button></div>
+
 <div class="right"><div class="r-head">ರಾಬರ್ಟ್ ಆಡಮ್ಸ್</div>
-<div class="photo-box" id="robertBox" onclick="pickPhoto('myphoto')"><span class="add-txt">+</span><img id="preview"></div><input type="file" id="myphoto" accept="image/*" hidden>
+<div class="photo-box" id="robertBox" onclick="addMegaProfilePhoto('myphoto','preview','robertBox','ರಾಬರ್ಟ್')"><span class="add-txt">+</span><img id="preview"></div><input type="file" id="myphoto" accept="image/*" hidden>
 <div class="r-head">ವೈಯಕ್ತಿಕ ಮಾಹಿತಿ</div>
+
 <table class="r-table"><tr><td>ಜನನ</td><td>ಜನವರಿ 21, 1928<br>ನ್ಯೂಯಾರ್ಕ್ ನಗರ, ಯು.ಎಸ್.</td></tr><tr><td>ಮರಣ</td><td>ಮಾರ್ಚ್ 2, 1997 (69)<br>ಸೆಡೋನಾ, ಅರಿಜೋನಾ</td></tr><tr><td>ಗುರು</td><td>ರಮಣ ಮಹರ್ಷಿ</td></tr></table></div></div>
 
 <div class="modal" id="adminModal"><div class="modal-box"><input id="adminInput" placeholder=""><div class="modal-btns"><button class="btn-ok" onclick="checkAdmin()">OK</button><button class="btn-cancel" onclick="closeAdmin()">Cancel</button></div></div></div>
