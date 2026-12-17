@@ -151,6 +151,9 @@ async function savePhotos(){
       await window.db.collection('siteSettings')
         .doc('profilePhotos').set(data);
     }
+    window.addEventListener('load', function(){
+  loadPhotos();
+});
   }catch(e){
     console.error("Save Photos Error:",e);
     alert("ಫೋಟೋ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: "+e.message);
