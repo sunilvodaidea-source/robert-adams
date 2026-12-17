@@ -209,6 +209,91 @@ function loadLocalPosts(){
  if(raw){try{let arr=JSON.parse(raw); if(arr.length){arr.forEach(d=>createPost(d)); updateAdminStats(); setTimeout(function(){isLoading=false; fixMobileHeader();},1000); return;}}catch(e){}}
  createPost(null); updateAdminStats(); setTimeout(function(){isLoading=false;},1000);
 }
+  
+async function loadPosts(){
+  try{
+    if(!window.db){
+      console.error("Firebase Database not connected!");
+      return;
+    }
+
+    const snapshot = await window.db
+      .collection('robertPosts')
+      .get();
+
+    const postsBox = document.getElementById('posts');
+    postsBox.innerHTML = "";
+
+    if(snapshot.empty){
+      createPost(null);
+    }else{
+      snapshot.forEach(doc=>{
+        createPost(doc.data(), doc.id);
+      });
+    }
+
+    updateAdminStats();
+
+    setTimeout(function(){
+      isLoading = false;
+      fixMobileHeader();
+    }, 500);
+
+    console.log("Posts loaded:", snapshot.size);
+
+  }catch(e){
+    console.error("Load Posts Error:", e);
+    alert("ಪೋಸ್ಟ್ ಲೋಡ್ ಆಗಲಿಲ್ಲ: " + e.message);
+  }
+}
+
+
+async function savePosts(){
+  try{
+    if(!window.db){
+      alert("Firebase ಸಂಪರ್ಕವಾಗಿಲ್ಲ!");
+      return;
+    }
+
+    const collection = window.db.collection('robertPosts');
+    const postElements = document.querySelectorAll('#posts .post');
+
+    for(const post of postElements){
+
+      const photo = post.querySelector('.post-photo img');
+
+      const likes = post.querySelector('.like-count');
+      const likeBtn = post.querySelector('.like-btn');
+
+      const comments = Array.from(
+        post.querySelectorAll('.cmt-list > div')
+      ).map(el=>el.textContent);
+
+      const data = {
+        text: post.querySelector('.new').innerHTML,
+        photo: photo ? photo.src : "",
+        date: post.querySelector('.post-date').textContent,
+        likes: Number(likes?.dataset.n || 0),
+        liked: likeBtn?.classList.contains('liked') || false,
+        cmts: comments
+      };
+
+      if(post.dataset.docId){
+        await collection.doc(post.dataset.docId).set(data);
+      }else{
+        const ref = await collection.add(data);
+        post.dataset.docId = ref.id;
+      }
+    }
+
+    console.log("Posts saved successfully!");
+
+  }catch(e){
+    console.error("Save Posts Error:", e);
+    alert("ಪೋಸ್ಟ್ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: " + e.message);
+  }
+}
+
 function createPost(data, docId=null){
   let div=document.createElement('div'); div.className='post';
   div.dataset.docId = docId || "";
