@@ -517,7 +517,67 @@ window.auth.onAuthStateChanged(function(user){
 };
 // --- FIREBASE END ---
 
+window.addMegaProfilePhoto = async function(inputId, previewId, boxId, label){
+  if(!isEditing){
+    openAdmin();
+    return;
+  }
 
+  const link=prompt(label+" ಫೋಟೋದ MEGA link paste ಮಾಡಿ:");
+  if(!link)return;
+
+  if(!/^https?:\/\/(www\.)?mega\.nz\/file\//i.test(link.trim())){
+    alert("ಸರಿಯಾದ MEGA file link ಹಾಕಿ.");
+    return;
+  }
+
+  if(!window.mega || !window.mega.File || !window.mega.File.fromURL){
+    alert("MEGA library ಲೋಡ್ ಆಗಿಲ್ಲ.");
+    return;
+  }
+
+  try{
+    const file=window.mega.File.fromURL(link.trim());
+
+    await new Promise((resolve,reject)=>{
+      file.loadAttributes(err=>err?reject(err):resolve());
+    });
+
+    const buffer=await new Promise((resolve,reject)=>{
+      file.downloadBuffer((err,data)=>err?reject(err):resolve(data));
+    });
+
+    const objectUrl=URL.createObjectURL(new Blob([buffer]));
+
+    try{
+      const dataUrl=await new Promise((resolve,reject)=>{
+        const img=new Image();
+        img.onload=()=>{
+          try{
+            const canvas=document.createElement("canvas");
+            const scale=Math.min(1,800/img.naturalWidth,800/img.naturalHeight);
+            canvas.width=Math.round(img.naturalWidth*scale);
+            canvas.height=Math.round(img.naturalHeight*scale);
+            canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+            resolve(canvas.toDataURL("image/jpeg",0.65));
+          }catch(e){reject(e);}
+        };
+        img.onerror=()=>reject(new Error("Image load failed"));
+        img.src=objectUrl;
+      });
+
+      document.getElementById(previewId).src=dataUrl;
+      document.getElementById(boxId).classList.add("has-photo");
+      await savePhotos();
+      alert(label+" ಫೋಟೋ ಉಳಿಸಲಾಗಿದೆ.");
+    }finally{
+      URL.revokeObjectURL(objectUrl);
+    }
+  }catch(err){
+    console.error("MEGA Profile Photo Error:",err);
+    alert("ಫೋಟೋ ಲೋಡ್ ಆಗಲಿಲ್ಲ: "+err.message);
+  }
+};
 </script>
 </body>
 </html>
