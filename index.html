@@ -372,13 +372,34 @@ async function savePosts(){
         cmts: comments
       };
 
-      if(post.dataset.docId){
-        await collection.doc(post.dataset.docId).set(data);
-      }else{
-        const ref = await collection.add(data);
-        post.dataset.docId = ref.id;
-      }
-    }
+      const newState = JSON.stringify(data);
+
+if(post.dataset.docId){
+
+  if(post.dataset.savedState === newState){
+    continue;
+  }
+
+  await collection.doc(post.dataset.docId).set(data);
+
+  post.dataset.savedState = newState;
+
+  console.log("Updated Post:", post.dataset.docId);
+
+}else{
+
+  if(!data.text.trim()){
+    continue;
+  }
+
+  const ref = await collection.add(data);
+
+  post.dataset.docId = ref.id;
+  post.dataset.savedState = newState;
+
+  console.log("New Post Saved:", ref.id);
+}
+
 
     console.log("Posts saved successfully!");
 
