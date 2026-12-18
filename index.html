@@ -481,10 +481,30 @@ function stopPostAudio(){
   if('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
-function deletePost(btn){
-  if(!isEditing){openAdmin();return;}
-  if(!confirm("Delete Post ಮಾಡಲಾ?"))return; btn.closest('.post').remove(); savePosts();
-}
+async function deletePost(btn){
+
+  if(!isEditing){
+    openAdmin();
+    return;
+  }
+
+  if(!confirm("Delete Post ಮಾಡಲಾ?")) return;
+
+  const post = btn.closest('.post');
+  const docId = post.dataset.docId;
+
+  try {
+
+    if(docId){
+      if(!window.db) throw new Error("Firebase ಸಂಪರ್ಕವಿಲ್ಲ");
+
+      await window.db
+        .collection('robertPosts')
+        .doc(docId)
+        .delete();
+
+      console.log("Deleted from Firebase:", docId);
+    }
 function submitPost(btn){
   if(!isEditing){openAdmin();return;}
   if(btn.dataset.done=="1"){ alert("ಈಗಾಗಲೇ Save ಆಗಿದೆ ದೊರೆ!"); return; }
