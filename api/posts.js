@@ -31,7 +31,7 @@ export default async function handler(req, res) {
     const db = getFirestore();
 
     async function redisCommand(command) {
-      const response = await fetch(url, {
+      const response = await fetch(redisUrl, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
