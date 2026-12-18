@@ -157,16 +157,59 @@ function updateAdminStats(){
   let el=document.getElementById('adminStats');
   if(el) el.textContent="Total Posts: "+posts.length+" | Total Data Used: "+totalKB.toFixed(1)+" KB";
 }
-function findDup(){
-  let seen={}; let dup=0;
-  document.querySelectorAll('.post').forEach(p=>{
-    let t=(p.querySelector('.new')?.innerText||"").trim().substring(0,120);
-    p.style.border="1px solid #ddd";
-    if(t && seen[t]){ p.style.border="3px solid red"; seen[t].style.border="3px solid red"; dup++; }
-    else if(t) seen[t]=p;
-  });
-  alert(dup ? dup+" Duplicate ಸಿಕ್ತು! ಕೆಂಪು ಬಾರ್ಡರ್ ಇರೋದು ಡೂಪ್ಲಿಕೇಟ್!" : "ಡೂಪ್ಲಿಕೇಟ್ ಇಲ್ಲ ದೊರೆ! ಎಲ್ಲಾ ಬೇರೆ ಬೇರೆ!");
+async function findDup() {
+  try {
+    const snap = await window.db.collection("robertPosts").get();
+    const groups = new Map();
+
+    snap.forEach(doc => {
+      const html = String(doc.data().text || "");
+
+      const text = new DOMParser()
+        .parseFromString(html, "text/html")
+        .body.textContent
+        .replace(/\u00a0/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      if (!text) return;
+
+      if (!groups.has(text)) {
+        groups.set(text, []);
+      }
+
+      groups.get(text).push(doc.id);
+    });
+
+    const duplicates = [];
+
+    for (const [text, ids] of groups) {
+      if (ids.length > 1) {
+        duplicates.push({
+          Count: ids.length,
+          DocumentIDs: ids.join(", "),
+          Text: text.slice(0, 100)
+        });
+      }
+    }
+
+    console.log("Total Posts:", snap.size);
+    console.table(duplicates);
+
+    window.lastDuplicates = duplicates;
+
+    alert(
+      "ಒಟ್ಟು Posts: " + snap.size +
+      "\nDuplicate Groups: " + duplicates.length +
+      "\nDuplicate IDs ನೋಡಲು F12 Console ತೆರೆಯಿರಿ."
+    );
+
+  } catch (err) {
+    console.error(err);
+    alert("Duplicate Check Error: " + err.message);
+  }
 }
+
 function savePhotos(){try{localStorage.setItem('robertPhoto',document.getElementById('preview').src);localStorage.setItem('chinPhoto',document.getElementById('preview2').src);}catch(e){}}
 
 async function savePhotos(){
