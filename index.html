@@ -726,6 +726,61 @@ window.auth = firebase.auth();
 window.db = firebase.firestore();
 
 console.log("Firebase Connected!");
+      window.checkRobertDuplicates = async function() {
+  try {
+    const snap = await window.db.collection("robertPosts").get();
+    const groups = new Map();
+
+    function cleanText(html) {
+      const div = document.createElement("div");
+      div.innerHTML = String(html || "");
+
+      return (div.textContent || "")
+        .replace(/\u00a0/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    snap.forEach(doc => {
+      const text = cleanText(doc.data().text);
+      if (!text) return;
+
+      if (!groups.has(text)) {
+        groups.set(text, []);
+      }
+
+      groups.get(text).push(doc.id);
+    });
+
+    let duplicateGroups = 0;
+    const results = [];
+
+    for (const [text, ids] of groups) {
+      if (ids.length > 1) {
+        duplicateGroups++;
+
+        results.push({
+          count: ids.length,
+          documentIDs: ids.join(", "),
+          text: text.slice(0, 100)
+        });
+      }
+    }
+
+    console.log("Total Posts:", snap.size);
+    console.log("Duplicate Groups:", duplicateGroups);
+    console.table(results);
+
+    alert(
+      "Total Posts: " + snap.size +
+      "\nDuplicate Groups: " + duplicateGroups +
+      "\nDetails Console ನಲ್ಲಿ ನೋಡಿ."
+    );
+
+  } catch (error) {
+    console.error("Duplicate Check Error:", error);
+  }
+};
 
 window.auth.onAuthStateChanged(async function(user) {
 
