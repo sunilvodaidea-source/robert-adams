@@ -919,18 +919,7 @@ window.auth.onAuthStateChanged(async function(user) {
 
 });
 
-window.auth.onAuthStateChanged(function(user){
 
-  if(user){
-    console.log("LOGIN USER:", user.email);
-    console.log("UID:", user.uid);
-  } else {
-    console.log("LOGIN USER: Not logged in");
-    console.log("UID: No UID");
-  }
-
-  loadPosts();
-});
     };
   };
 };
