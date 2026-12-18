@@ -398,16 +398,20 @@ if(post.dataset.docId){
   post.dataset.savedState = newState;
 
   console.log("New Post Saved:", ref.id);
+console.log("New Post Saved:", ref.id);
+
+} // else ಮುಕ್ತಾಯ
+
+} // for loop ಮುಕ್ತಾಯ
+
+console.log("Posts saved successfully!");
+
+}catch(e){
+  console.error("Save Posts Error:", e);
+  alert("ಪೋಸ್ಟ್ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: " + e.message);
+}
 }
 
-
-    console.log("Posts saved successfully!");
-
-  }catch(e){
-    console.error("Save Posts Error:", e);
-    alert("ಪೋಸ್ಟ್ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: " + e.message);
-  }
-}
 
 function createPost(data, docId=null){
   let div=document.createElement('div'); div.className='post';
