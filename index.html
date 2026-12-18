@@ -904,7 +904,7 @@ window.auth.onAuthStateChanged(async function(user) {
     console.log("LOGIN USER:", user.email);
     console.log("UID:", user.uid);
 
-    await loadPhotos();
+    
 
     if (typeof loadPosts === "function") {
       await loadPosts();
