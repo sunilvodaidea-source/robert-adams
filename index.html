@@ -444,6 +444,16 @@ function createPost(data, docId=null){
   let cl=div.querySelector('.cmt-list'); (d.cmts||[]).forEach(t=>{let x=document.createElement('div'); x.textContent=t; cl.appendChild(x);});
   // div.querySelector('.new').addEventListener('input',savePosts);
   div.querySelector('.post-file').onchange=function(e){compressImage(e.target.files[0],function(url){let box=div.querySelector('.post-photo'); box.innerHTML=""; let im=document.createElement('img'); im.src=url; box.appendChild(im); savePosts();});};
+  if (docId) {
+  div.dataset.savedState = JSON.stringify({
+    text: div.querySelector('.new').innerHTML,
+    photo: d.photo || "",
+    date: div.querySelector('.post-date').textContent,
+    likes: Number(d.likes || 0),
+    liked: !!d.liked,
+    cmts: d.cmts || []
+  });
+}
   document.getElementById('posts').appendChild(div);
   return div;
 }
