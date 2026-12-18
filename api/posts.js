@@ -43,8 +43,10 @@ export default async function handler(req, res) {
       const result = await response.json();
 
       if (!response.ok || result.error) {
-        throw new Error("Redis request failed");
-      }
+  throw new Error(
+    `Redis HTTP ${response.status}: ${result.error || "Unknown error"}`
+  );
+}
 
       return result.result;
     }
