@@ -505,6 +505,14 @@ async function deletePost(btn){
 
       console.log("Deleted from Firebase:", docId);
     }
+    post.remove();
+    console.log("Post deleted successfully!");
+
+  } catch(e) {
+    console.error("Delete Error:", e);
+    alert("Post Delete ಆಗಲಿಲ್ಲ: " + e.message);
+  }
+}
 function submitPost(btn){
   if(!isEditing){openAdmin();return;}
   if(btn.dataset.done=="1"){ alert("ಈಗಾಗಲೇ Save ಆಗಿದೆ ದೊರೆ!"); return; }
