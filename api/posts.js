@@ -5,8 +5,9 @@ import { getAuth } from "firebase-admin/auth";
 
 export default async function handler(req, res) {
   const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  const key = "robertPosts:v1";
+const redisUrl = url.replace(/\/+$/, "");
+const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+const key = "robertPosts:v1";
 
   try {
     if (!url || !token || !process.env.FIREBASE_SERVICE_ACCOUNT) {
