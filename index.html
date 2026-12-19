@@ -367,20 +367,7 @@ async function loadPosts(){
 }
 
 
-    const snapshot = await window.db
-      .collection('robertPosts')
-      .get();
-
-    const postsBox = document.getElementById('posts');
-    postsBox.innerHTML = "";
-
-    if(snapshot.empty){
-      createPost(null);
-    }else{
-      snapshot.forEach(doc=>{
-        createPost(doc.data(), doc.id);
-      });
-    }
+   
 
     updateAdminStats();
 
