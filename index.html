@@ -302,12 +302,70 @@ function loadLocalPosts(){
  createPost(null); updateAdminStats(); setTimeout(function(){isLoading=false;},1000);
 }
   
+
 async function loadPosts(){
   try{
-    if(!window.db){
-      console.error("Firebase Database not connected!");
-      return;
+    let posts = [];
+
+    try{
+      const response = await fetch('/api/posts');
+      const data = await response.json();
+
+      if(!response.ok){
+        throw new Error(data.error || "API Error");
+      }
+
+      posts = Array.isArray(data.posts) ? data.posts : [];
+
+      console.log(
+        "Posts loaded:",
+        data.cached ? "Redis Cache" : "Firestore via API"
+      );
+
+    }catch(apiError){
+      console.error("Redis API Error:", apiError);
+
+      // API ವಿಫಲವಾದರೆ ಮಾತ್ರ Firestore fallback
+      if(!window.db){
+        throw apiError;
+      }
+
+      const snapshot = await window.db
+        .collection('robertPosts')
+        .get();
+
+      posts = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
     }
+
+    const postsBox = document.getElementById('posts');
+    postsBox.innerHTML = "";
+
+    if(posts.length === 0){
+      createPost(null);
+    }else{
+      posts.forEach(post => {
+        createPost(post, post.id);
+      });
+    }
+
+    updateAdminStats();
+
+    setTimeout(function(){
+      isLoading = false;
+      fixMobileHeader();
+    }, 500);
+
+    console.log("Total Posts loaded:", posts.length);
+
+  }catch(e){
+    console.error("Load Posts Error:", e);
+    alert("ಪೋಸ್ಟ್ ಲೋಡ್ ಆಗಲಿಲ್ಲ: " + e.message);
+  }
+}
+
 
     const snapshot = await window.db
       .collection('robertPosts')
