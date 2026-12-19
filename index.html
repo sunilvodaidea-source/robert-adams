@@ -247,36 +247,80 @@ if (document.readyState === 'complete') {
 } else {
   window.addEventListener('load', startPhotoSync);
 }
+async function loadPhotos(){
+  try{
+    console.log("LOAD PHOTOS STARTED");
+    let data = null;
 
+    if(window.db){
+      const doc = await window.db.collection('siteSettings')
+        .doc('profilePhotos').get();
 
-   
+      if(doc.exists){
+        data = doc.data();
+      }
+    }
+
+    if(data){
+      console.log("PROFILE PHOTO DATA:", !!data.robertPhoto, !!data.chinPhoto);
+      if(data.robertPhoto && data.robertPhoto.length > 100){
+        document.getElementById('preview').src = data.robertPhoto;
+        document.getElementById('robertBox').classList.add('has-photo');
+      }
+
+      if(data.chinPhoto && data.chinPhoto.length > 100){
+        document.getElementById('preview2').src = data.chinPhoto;
+        document.getElementById('chinBox').classList.add('has-photo');
+      }
+
+      localStorage.setItem('robertPhoto', data.robertPhoto || '');
+      localStorage.setItem('chinPhoto', data.chinPhoto || '');
+    }
+  }catch(e){
+    console.error("Load Photos Error:", e);
+
+    // Firebase ಲಭ್ಯವಿಲ್ಲದಿದ್ದರೆ ಸ್ಥಳೀಯ ಫೋಟೋ ತೋರಿಸು
+    let r = localStorage.getItem('robertPhoto');
+    let c = localStorage.getItem('chinPhoto');
+
+    if(r && r.length > 100){
+      document.getElementById('preview').src = r;
+      document.getElementById('robertBox').classList.add('has-photo');
+    }
+
+    if(c && c.length > 100){
+      document.getElementById('preview2').src = c;
+      document.getElementById('chinBox').classList.add('has-photo');
+    }
+  }
+}
+
+function loadLocalPosts(){
+ let raw=localStorage.getItem('robertPosts');
+ document.getElementById('posts').innerHTML="";
+ if(raw){try{let arr=JSON.parse(raw); if(arr.length){arr.forEach(d=>createPost(d)); updateAdminStats(); setTimeout(function(){isLoading=false; fixMobileHeader();},1000); return;}}catch(e){}}
+ createPost(null); updateAdminStats(); setTimeout(function(){isLoading=false;},1000);
+}
+  
 async function loadPosts(){
-  try {
-    const response = await fetch('/api/posts');
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "Redis API Error");
+  try{
+    if(!window.db){
+      console.error("Firebase Database not connected!");
+      return;
     }
 
-    if (data.storage !== "Redis") {
-      throw new Error("Redis Storage ಖಚಿತವಾಗಿಲ್ಲ");
-    }
-
-    const posts = Array.isArray(data.posts)
-      ? data.posts
-      : [];
-
-    console.log("Posts loaded from Redis:", posts.length);
+    const snapshot = await window.db
+      .collection('robertPosts')
+      .get();
 
     const postsBox = document.getElementById('posts');
     postsBox.innerHTML = "";
 
-    if (posts.length === 0) {
+    if(snapshot.empty){
       createPost(null);
-    } else {
-      posts.forEach(post => {
-        createPost(post, post.id);
+    }else{
+      snapshot.forEach(doc=>{
+        createPost(doc.data(), doc.id);
       });
     }
 
@@ -287,103 +331,87 @@ async function loadPosts(){
       fixMobileHeader();
     }, 500);
 
-    console.log("Redis Posts loaded successfully!");
+    console.log("Posts loaded:", snapshot.size);
 
-  } catch(e) {
-    console.error("Redis Load Error:", e);
-    alert("Redisನಿಂದ ಪೋಸ್ಟ್ ಲೋಡ್ ಆಗಲಿಲ್ಲ: " + e.message);
+  }catch(e){
+    console.error("Load Posts Error:", e);
+    alert("ಪೋಸ್ಟ್ ಲೋಡ್ ಆಗಲಿಲ್ಲ: " + e.message);
   }
 }
 
 
 async function savePosts(){
-  try {
-    const user = firebase.auth().currentUser;
-
-    if (!user) {
-      throw new Error("ಮೊದಲು Admin Login ಮಾಡಿ");
+  try{
+    if(!window.db){
+      alert("Firebase ಸಂಪರ್ಕವಾಗಿಲ್ಲ!");
+      return;
     }
 
-    const token = await user.getIdToken();
+    const collection = window.db.collection('robertPosts');
     const postElements = document.querySelectorAll('#posts .post');
 
-    for (const post of postElements) {
-      const editor = post.querySelector('.new');
-
-      if (!editor) continue;
+    for(const post of postElements){
 
       const photo = post.querySelector('.post-photo img');
+
       const likes = post.querySelector('.like-count');
       const likeBtn = post.querySelector('.like-btn');
 
       const comments = Array.from(
         post.querySelectorAll('.cmt-list > div')
-      ).map(el => el.textContent);
+      ).map(el=>el.textContent);
 
       const data = {
-        text: editor.innerHTML,
+        text: post.querySelector('.new').innerHTML,
         photo: photo
-          ? (photo.dataset.megaLink || photo.src)
-          : "",
-        date: post.querySelector('.post-date')?.textContent || "",
+  ? (photo.dataset.megaLink || photo.src)
+  : "",
+        date: post.querySelector('.post-date').textContent,
         likes: Number(likes?.dataset.n || 0),
         liked: likeBtn?.classList.contains('liked') || false,
         cmts: comments
       };
 
-      if (!data.text.trim()) continue;
-
       const newState = JSON.stringify(data);
 
-      if (post.dataset.savedState === newState) {
-        continue;
-      }
+if(post.dataset.docId){
 
-      const savedPost = {
-        ...data
-      };
-
-      if (post.dataset.docId) {
-        savedPost.id = post.dataset.docId;
-      }
-
-      const response = await fetch("/api/posts", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + token
-        },
-        body: JSON.stringify({
-          action: "upsert",
-          post: savedPost
-        })
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || "Redis Save Failed");
-      }
-
-      post.dataset.docId = result.id;
-      post.dataset.savedState = newState;
-
-      console.log(
-        "Redis Post Saved:",
-        result.id
-      );
-    }
-
-    console.log("All Posts Saved to Redis!");
-
-    return true;
-
-  } catch (e) {
-    console.error("Redis Save Error:", e);
-    alert("ಪೋಸ್ಟ್ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: " + e.message);
-    return false;
+  if(post.dataset.savedState === newState){
+    continue;
   }
+
+  await collection.doc(post.dataset.docId).set(data);
+
+  post.dataset.savedState = newState;
+
+  console.log("Updated Post:", post.dataset.docId);
+
+}else{
+
+  if(!data.text.trim()){
+    continue;
+  }
+
+  const ref = await collection.add(data);
+
+  post.dataset.docId = ref.id;
+  post.dataset.savedState = newState;
+
+  console.log("New Post Saved:", ref.id);
+console.log("New Post Saved:", ref.id);
+
+} // else ಮುಕ್ತಾಯ
+
+} // for loop ಮುಕ್ತಾಯ
+
+console.log("Posts saved successfully!");
+
+}catch(e){
+  console.error("Save Posts Error:", e);
+  alert("ಪೋಸ್ಟ್ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: " + e.message);
 }
+}
+
 
 function createPost(data, docId=null){
   let div=document.createElement('div'); div.className='post';
@@ -488,8 +516,6 @@ function stopPostAudio(){
   if('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
-
- 
 async function deletePost(btn){
 
   if(!isEditing){
@@ -503,45 +529,163 @@ async function deletePost(btn){
   const docId = post.dataset.docId;
 
   try {
+
     if(docId){
+      if(!window.db) throw new Error("Firebase ಸಂಪರ್ಕವಿಲ್ಲ");
 
-      const user = firebase.auth().currentUser;
-      if(!user) throw new Error("ಮೊದಲು Admin Login ಮಾಡಿ");
+      await window.db
+        .collection('robertPosts')
+        .doc(docId)
+        .delete();
 
-      const token = await user.getIdToken();
-
-      const response = await fetch("/api/posts", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + token
-        },
-        body: JSON.stringify({
-          action: "delete",
-          id: docId
-        })
-      });
-
-      const result = await response.json();
-
-      if(!response.ok || !result.success){
-        throw new Error(result.error || "Redis Delete Failed");
-      }
-
-      console.log("Deleted from Redis:", docId);
+      console.log("Deleted from Firebase:", docId);
     }
-
     post.remove();
     console.log("Post deleted successfully!");
 
   } catch(e) {
-    console.error("Redis Delete Error:", e);
+    console.error("Delete Error:", e);
     alert("Post Delete ಆಗಲಿಲ್ಲ: " + e.message);
   }
 }
+function submitPost(btn){
+  if(!isEditing){openAdmin();return;}
+  if(btn.dataset.done=="1"){ alert("ಈಗಾಗಲೇ Save ಆಗಿದೆ ದೊರೆ!"); return; }
+  btn.dataset.done="1";
+  btn.textContent="✅ Saved!";
+  btn.style.background="#0a7a3d";
+  btn.disabled=true;
+  savePosts();
+  alert("Post Saved!");
+  setTimeout(function(){ btn.disabled=false; btn.dataset.done=""; btn.textContent="Submit Post"; btn.style.background=""; },3000);
+}
+function pickPostPhoto(btn){btn.closest('.post').querySelector('.post-file').click();}
+async function addMegaLink(btn){
+  if(!isEditing){openAdmin();return;}
+  const post=btn.closest('.post');
+  const link=prompt("ಈ ಪೋಸ್ಟ್‌ನ ಫೋಟೋ MEGA link paste ಮಾಡಿ:");
+  if(!link)return;
+  if(!/^https?:\/\/(www\.)?mega\.nz\/(file|folder)\//i.test(link.trim())){
+    alert("ಸರಿಯಾದ MEGA file link ಹಾಕಿ.");
+    return;
+  }
   
+async function addMegaProfilePhoto(inputId, previewId, boxId, label){
+  if(!isEditing){openAdmin();return;}
 
+  const link=prompt(label+" ಫೋಟೋದ MEGA link paste ಮಾಡಿ:");
+  if(!link)return;
 
+  if(!/^https?:\/\/(www\.)?mega\.nz\/file\//i.test(link.trim())){
+    alert("ಸರಿಯಾದ MEGA file link ಹಾಕಿ.");
+    return;
+  }
+
+  if(!window.mega || !window.mega.File || !window.mega.File.fromURL){
+    alert("MEGA library ಲೋಡ್ ಆಗಿಲ್ಲ. Refresh ಮಾಡಿ.");
+    return;
+  }
+
+  try{
+    const file=window.mega.File.fromURL(link.trim());
+
+    await new Promise((resolve,reject)=>{
+      file.loadAttributes(err=>err?reject(err):resolve());
+    });
+
+    const buffer=await new Promise((resolve,reject)=>{
+      file.downloadBuffer((err,data)=>err?reject(err):resolve(data));
+    });
+
+    const objectUrl=URL.createObjectURL(
+      new Blob([buffer],{type:"image/jpeg"})
+    );
+
+    try{
+      const dataUrl=await new Promise((resolve,reject)=>{
+        const img=new Image();
+        img.onload=()=>{
+          try{
+            const canvas=document.createElement("canvas");
+            const max=800;
+            let w=img.naturalWidth,h=img.naturalHeight;
+            const scale=Math.min(1,max/w,max/h);
+            w=Math.round(w*scale);
+            h=Math.round(h*scale);
+            canvas.width=w;
+            canvas.height=h;
+            canvas.getContext("2d").drawImage(img,0,0,w,h);
+            resolve(canvas.toDataURL("image/jpeg",0.78));
+          }catch(e){reject(e);}
+        };
+        img.onerror=()=>reject(new Error("Image load failed"));
+        img.src=objectUrl;
+      });
+
+      document.getElementById(previewId).src=dataUrl;
+      document.getElementById(boxId).classList.add("has-photo");
+
+      savePhotos();
+      alert(label+" ಫೋಟೋ ಸೇರಿಸಲಾಗಿದೆ.");
+    }finally{
+      URL.revokeObjectURL(objectUrl);
+    }
+  }catch(err){
+    console.error(err);
+    alert("MEGA ಫೋಟೋ ಲೋಡ್ ಆಗಲಿಲ್ಲ. Public link ಪರಿಶೀಲಿಸಿ.");
+  }
+}
+
+  if(!window.mega || !window.mega.File || !window.mega.File.fromURL){
+    alert("MEGA library ಲೋಡ್ ಆಗಿಲ್ಲ. ಪುಟವನ್ನು refresh ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.");
+    return;
+  }
+  const oldText=btn.textContent;
+  btn.disabled=true;
+  btn.textContent="⏳ Loading...";
+  try{
+    const file=window.mega.File.fromURL(link.trim());
+    await new Promise((resolve,reject)=>{
+      file.loadAttributes(err=>err?reject(err):resolve());
+    });
+    const buffer=await new Promise((resolve,reject)=>{
+      file.downloadBuffer((err,data)=>err?reject(err):resolve(data));
+    });
+    const objectUrl=URL.createObjectURL(new Blob([buffer],{type:"image/jpeg"}));
+    await new Promise((resolve,reject)=>{
+      const img=new Image();
+      img.onload=()=>{
+        try{
+          const canvas=document.createElement("canvas");
+          const max=1000;
+          let w=img.naturalWidth,h=img.naturalHeight;
+          if(w>max||h>max){const scale=Math.min(max/w,max/h);w=Math.round(w*scale);h=Math.round(h*scale);}
+          canvas.width=w;canvas.height=h;
+          canvas.getContext("2d").drawImage(img,0,0,w,h);
+          const dataUrl=canvas.toDataURL("image/jpeg",0.78);
+          const box=post.querySelector(".post-photo");
+          box.innerHTML="";
+          const preview=document.createElement("img");
+          preview.src=dataUrl;
+          preview.dataset.megaLink = link.trim();
+box.appendChild(preview);
+savePosts();
+          URL.revokeObjectURL(objectUrl);
+          resolve();
+        }catch(e){URL.revokeObjectURL(objectUrl);reject(e);}
+      };
+      img.onerror=()=>{URL.revokeObjectURL(objectUrl);reject(new Error("ಈ MEGA link‌ನಲ್ಲಿರುವುದು image ಅಲ್ಲ."));};
+      img.src=objectUrl;
+    });
+    alert("MEGA ಫೋಟೋ ಈ ಪೋಸ್ಟ್‌ಗೆ ಸೇರಿಸಲಾಗಿದೆ.");
+  }catch(err){
+    console.error("MEGA photo error:",err);
+    alert("MEGA ಫೋಟೋ ಲೋಡ್ ಆಗಲಿಲ್ಲ. Public file link ಸರಿಯಿದೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ.");
+  }finally{
+    btn.disabled=false;
+    btn.textContent=oldText;
+  }
+}
 function removePostPhoto(btn){if(!confirm("Photo Delete ಮಾಡಲಾ?"))return; btn.closest('.post').querySelector('.post-photo').innerHTML=""; savePosts();}
 function addPost(){
   let el = createPost(null);
@@ -698,18 +842,9 @@ window.auth = firebase.auth();
 window.db = firebase.firestore();
 
 console.log("Firebase Connected!");
-     
-     
-window.checkRobertDuplicates = async function() {
+      window.checkRobertDuplicates = async function() {
   try {
-    const response = await fetch("/api/posts");
-    const data = await response.json();
-
-    if (!response.ok || data.storage !== "Redis") {
-      throw new Error(data.error || "Redis data unavailable");
-    }
-
-    const posts = Array.isArray(data.posts) ? data.posts : [];
+    const snap = await window.db.collection("robertPosts").get();
     const groups = new Map();
 
     function cleanText(html) {
@@ -722,15 +857,15 @@ window.checkRobertDuplicates = async function() {
         .trim();
     }
 
-    posts.forEach(post => {
-      const text = cleanText(post.text);
+    snap.forEach(doc => {
+      const text = cleanText(doc.data().text);
       if (!text) return;
 
       if (!groups.has(text)) {
         groups.set(text, []);
       }
 
-      groups.get(text).push(post.id);
+      groups.get(text).push(doc.id);
     });
 
     let duplicateGroups = 0;
@@ -748,23 +883,109 @@ window.checkRobertDuplicates = async function() {
       }
     }
 
-    console.log("Redis Total Posts:", posts.length);
+    console.log("Total Posts:", snap.size);
     console.log("Duplicate Groups:", duplicateGroups);
     console.table(results);
 
     alert(
-      "Redis Total Posts: " + posts.length +
+      "Total Posts: " + snap.size +
       "\nDuplicate Groups: " + duplicateGroups +
-      "\nವಿವರಗಳನ್ನು Console ನಲ್ಲಿ ನೋಡಿ."
+      "\nDetails Console ನಲ್ಲಿ ನೋಡಿ."
     );
 
   } catch (error) {
-    console.error("Redis Duplicate Check Error:", error);
-    alert("Duplicate Check ವಿಫಲವಾಗಿದೆ: " + error.message);
+    console.error("Duplicate Check Error:", error);
+  }
+};
+
+window.auth.onAuthStateChanged(async function(user) {
+
+  if (user) {
+    console.log("LOGIN USER:", user.email);
+    console.log("UID:", user.uid);
+
     
-      }
+
+    if (typeof loadPosts === "function") {
+      await loadPosts();
+    } else {
+      console.error("loadPosts function not found!");
     }
-    
+
+  } else {
+    console.log("LOGIN USER: Not logged in");
+    console.log("UID: No UID");
+  }
+
+});
+
+
+    };
+  };
+};
+// --- FIREBASE END ---
+
+window.addMegaProfilePhoto = async function(inputId, previewId, boxId, label){
+  if(!isEditing){
+    openAdmin();
+    return;
+  }
+
+  const link=prompt(label+" ಫೋಟೋದ MEGA link paste ಮಾಡಿ:");
+  if(!link)return;
+
+  if(!/^https?:\/\/(www\.)?mega\.nz\/file\//i.test(link.trim())){
+    alert("ಸರಿಯಾದ MEGA file link ಹಾಕಿ.");
+    return;
+  }
+
+  if(!window.mega || !window.mega.File || !window.mega.File.fromURL){
+    alert("MEGA library ಲೋಡ್ ಆಗಿಲ್ಲ.");
+    return;
+  }
+
+  try{
+    const file=window.mega.File.fromURL(link.trim());
+
+    await new Promise((resolve,reject)=>{
+      file.loadAttributes(err=>err?reject(err):resolve());
+    });
+
+    const buffer=await new Promise((resolve,reject)=>{
+      file.downloadBuffer((err,data)=>err?reject(err):resolve(data));
+    });
+
+    const objectUrl=URL.createObjectURL(new Blob([buffer]));
+
+    try{
+      const dataUrl=await new Promise((resolve,reject)=>{
+        const img=new Image();
+        img.onload=()=>{
+          try{
+            const canvas=document.createElement("canvas");
+            const scale=Math.min(1,800/img.naturalWidth,800/img.naturalHeight);
+            canvas.width=Math.round(img.naturalWidth*scale);
+            canvas.height=Math.round(img.naturalHeight*scale);
+            canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+            resolve(canvas.toDataURL("image/jpeg",0.65));
+          }catch(e){reject(e);}
+        };
+        img.onerror=()=>reject(new Error("Image load failed"));
+        img.src=objectUrl;
+      });
+
+      document.getElementById(previewId).src=dataUrl;
+      document.getElementById(boxId).classList.add("has-photo");
+      await savePhotos();
+      alert(label+" ಫೋಟೋ ಉಳಿಸಲಾಗಿದೆ.");
+    }finally{
+      URL.revokeObjectURL(objectUrl);
+    }
+  }catch(err){
+    console.error("MEGA Profile Photo Error:",err);
+    alert("ಫೋಟೋ ಲೋಡ್ ಆಗಲಿಲ್ಲ: "+err.message);
+  }
+};
 </script>
 </body>
 </html>
