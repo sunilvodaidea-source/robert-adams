@@ -1,25 +1,25 @@
 
+import { randomUUID } from "node:crypto";
 import { initializeApp, cert, getApps } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 
 export default async function handler(req, res) {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-const redisUrl = url.replace(/\/+$/, "");
-const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-const key = "robertPosts:v1";
-
   try {
-    if (!url || !token || !process.env.FIREBASE_SERVICE_ACCOUNT) {
+    const url = process.env.UPSTASH_REDIS_REST_URL;
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+    const account = process.env.FIREBASE_SERVICE_ACCOUNT;
+
+    if (!url || !token || !account) {
       return res.status(500).json({
         error: "Server configuration missing"
       });
     }
 
-    const serviceAccount = JSON.parse(
-      process.env.FIREBASE_SERVICE_ACCOUNT
-    );
+    const redisUrl = url.replace(/\/+$/, "");
+    const idsKey = "robertPosts:v2:ids";
+    const postPrefix = "robertPosts:v2:post:";
 
+    const serviceAccount = JSON.parse(account);
     serviceAccount.private_key =
       serviceAccount.private_key.replace(/\\n/g, "\n");
 
@@ -28,8 +28,6 @@ const key = "robertPosts:v1";
         credential: cert(serviceAccount)
       });
     }
-
-    const db = getFirestore();
 
     async function redisCommand(command) {
       const response = await fetch(redisUrl, {
@@ -41,52 +39,74 @@ const key = "robertPosts:v1";
         body: JSON.stringify(command)
       });
 
-      const result = await response.json();
+      const data = await response.json();
 
-      if (!response.ok || result.error) {
-  throw new Error(
-    `Redis HTTP ${response.status}: ${result.error || "Unknown error"}`
-  );
-}
-
-      return result.result;
-    }
-
-    if (req.method === "GET") {
-      try {
-        const cached = await redisCommand(["GET", key]);
-
-        if (cached) {
-          return res.status(200).json({
-            cached: true,
-            posts: JSON.parse(cached)
-          });
-        }
-      } catch (error) {
-        console.error("Redis read error:", error.message);
+      if (!response.ok || data.error) {
+        throw new Error(data.error || "Redis command failed");
       }
 
-      const snapshot = await db.collection("robertPosts").get();
+      return data.result;
+    }
 
-      const posts = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
+    async function redisPipeline(commands) {
+      const response = await fetch(redisUrl + "/pipeline", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(commands)
+      });
 
-      try {
-        await redisCommand([
-          "SET", key, JSON.stringify(posts), "EX", "60"
-        ]);
-      } catch (error) {
-        console.error("Redis write error:", error.message);
+      const data = await response.json();
+
+      if (!response.ok || !Array.isArray(data)) {
+        throw new Error("Redis pipeline failed");
+      }
+
+      for (const item of data) {
+        if (item.error) throw new Error(item.error);
+      }
+
+      return data.map(item => item.result);
+    }
+
+    // READ ALL POSTS FROM REDIS
+    if (req.method === "GET") {
+      const ids = await redisCommand(["SMEMBERS", idsKey]);
+
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(200).json({
+          storage: "Redis",
+          count: 0,
+          posts: []
+        });
+      }
+
+      const posts = [];
+
+      for (let start = 0; start < ids.length; start += 50) {
+        const batch = ids.slice(start, start + 50);
+
+        const results = await redisPipeline(
+          batch.map(id => ["GET", postPrefix + id])
+        );
+
+        for (const value of results) {
+          if (value) {
+            posts.push(JSON.parse(value));
+          }
+        }
       }
 
       return res.status(200).json({
-        cached: false,
+        storage: "Redis",
+        count: posts.length,
         posts
       });
     }
 
+    // ONLY ADMIN CAN WRITE OR DELETE
     if (req.method === "POST") {
       const authHeader = req.headers.authorization || "";
       const idToken = authHeader.startsWith("Bearer ")
@@ -107,10 +127,61 @@ const key = "robertPosts:v1";
         });
       }
 
-      await redisCommand(["DEL", key]);
+      const body = req.body || {};
 
-      return res.status(200).json({
-        success: true
+      // SAVE OR UPDATE ONE POST
+      if (body.action === "upsert") {
+        const post = body.post;
+
+        if (!post || typeof post !== "object") {
+          return res.status(400).json({
+            error: "Post data missing"
+          });
+        }
+
+        const id = post.id || randomUUID();
+
+        const savedPost = {
+          ...post,
+          id
+        };
+
+        await redisPipeline([
+          ["SET", postPrefix + id, JSON.stringify(savedPost)],
+          ["SADD", idsKey, id]
+        ]);
+
+        return res.status(200).json({
+          success: true,
+          action: "saved",
+          id
+        });
+      }
+
+      // DELETE ONE POST
+      if (body.action === "delete") {
+        const id = body.id;
+
+        if (!id || typeof id !== "string") {
+          return res.status(400).json({
+            error: "Post ID missing"
+          });
+        }
+
+        await redisPipeline([
+          ["DEL", postPrefix + id],
+          ["SREM", idsKey, id]
+        ]);
+
+        return res.status(200).json({
+          success: true,
+          action: "deleted",
+          id
+        });
+      }
+
+      return res.status(400).json({
+        error: "Unknown action"
       });
     }
 
@@ -120,8 +191,10 @@ const key = "robertPosts:v1";
 
   } catch (error) {
     console.error("Posts API error:", error);
+
     return res.status(500).json({
-      error: "Server error"
+      error: "Server error",
+      details: error.message
     });
   }
 }
