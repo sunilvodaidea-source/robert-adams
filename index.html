@@ -351,21 +351,7 @@ async function loadPosts(){
       });
     }
 
-    updateAdminStats();
-
-    setTimeout(function(){
-      isLoading = false;
-      fixMobileHeader();
-    }, 500);
-
-    console.log("Total Posts loaded:", posts.length);
-
-  }catch(e){
-    console.error("Load Posts Error:", e);
-    alert("ಪೋಸ್ಟ್ ಲೋಡ್ ಆಗಲಿಲ್ಲ: " + e.message);
-  }
-}
-
+  
 
    
 
