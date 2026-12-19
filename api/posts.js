@@ -30,7 +30,23 @@ const key = "robertPosts:v1";
     }
 
     const db = getFirestore();
+(async function(){
+  const snap = await window.db
+    .collection("robertPosts")
+    .get();
 
+  const posts = snap.docs.map(d => ({
+    id: d.id,
+    ...d.data()
+  }));
+
+  const json = JSON.stringify(posts);
+  const bytes = new Blob([json]).size;
+
+  console.log("Total Posts:", posts.length);
+  console.log("Total Size:", (bytes / 1024 / 1024).toFixed(2), "MB");
+  console.log("Total Bytes:", bytes);
+})();
     async function redisCommand(command) {
       const response = await fetch(redisUrl, {
         method: "POST",
