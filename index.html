@@ -304,32 +304,25 @@ function loadLocalPosts(){
   
 async function loadPosts(){
   try{
-    const response = await fetch("/api/posts", {
-      cache: "no-store"
-    });
- 
-    if(!response.ok){
-      throw new Error("Redis API Error: " + response.status);
+    if(!window.db){
+      console.error("Firebase Database not connected!");
+      return;
     }
- 
-    const data = await response.json();
- 
-    if(!Array.isArray(data.posts)){
-      throw new Error("Invalid Redis posts response");
-    }
- 
-    const postsBox = document.getElementById("posts");
+
+    const snapshot = await window.db
+      .collection('robertPosts')
+      .get();
+
+    const postsBox = document.getElementById('posts');
     postsBox.innerHTML = "";
- 
-    if(data.posts.length === 0){
+
+    if(snapshot.empty){
       createPost(null);
     }else{
-      data.posts.forEach(post => {
-        createPost(post, post.id);
+      snapshot.forEach(doc=>{
+        createPost(doc.data(), doc.id);
       });
     }
- 
-    
 
     updateAdminStats();
 
@@ -338,7 +331,7 @@ async function loadPosts(){
       fixMobileHeader();
     }, 500);
 
-    console.log("Redis Posts loaded:", data.posts.length);
+    console.log("Posts loaded:", snapshot.size);
 
   }catch(e){
     console.error("Load Posts Error:", e);
