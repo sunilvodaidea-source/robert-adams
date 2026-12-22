@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-
+import { getFirestore } from "firebase-admin/firestore";
 export default async function handler(req, res) {
   try {
     const url = process.env.UPSTASH_REDIS_REST_URL;
@@ -28,7 +28,22 @@ export default async function handler(req, res) {
         credential: cert(serviceAccount)
       });
     }
+const firestore = getFirestore();
+    // Redis Master -> Firestore Slave
+async function syncPostToFirestore(post) {
+  if (!post || !post.id) {
+    throw new Error("Post ID missing for Firestore sync");
+  }
 
+  const { id, ...postData } = post;
+
+  await firestore
+    .collection("robertPosts")
+    .doc(id)
+    .set(postData);
+
+  console.log("Firestore Sync Success:", id);
+}
     async function redisCommand(command) {
       const response = await fetch(redisUrl, {
         method: "POST",
@@ -149,8 +164,9 @@ export default async function handler(req, res) {
         await redisPipeline([
           ["SET", postPrefix + id, JSON.stringify(savedPost)],
           ["SADD", idsKey, id]
+          
         ]);
-
+ await syncPostToFirestore(savedPost);
         return res.status(200).json({
           success: true,
           action: "saved",
