@@ -179,14 +179,22 @@ async function deletePostFromFirestore(id) {
           ["SADD", idsKey, id]
           
         ]);
-        await deletePostFromFirestore(id);
- await syncPostToFirestore(savedPost);
-        return res.status(200).json({
-          success: true,
-          action: "saved",
-          id
-        });
-      }
+       let firestoreSynced = false;
+
+try {
+  await deletePostFromFirestore(id);
+  firestoreSynced = true;
+} catch (syncError) {
+  console.error("Firestore Delete Sync Failed:", syncError);
+}
+
+return res.status(200).json({
+  success: true,
+  action: "deleted",
+  id,
+  redisDeleted: true,
+  firestoreSynced: firestoreSynced
+});
 
       // DELETE ONE POST
       if (body.action === "delete") {
