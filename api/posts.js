@@ -44,6 +44,19 @@ async function syncPostToFirestore(post) {
 
   console.log("Firestore Sync Success:", id);
 }
+    // Firestore Slave Delete Sync
+async function deletePostFromFirestore(id) {
+  if (!id || typeof id !== "string") {
+    throw new Error("Post ID missing");
+  }
+
+  await firestore
+    .collection("robertPosts")
+    .doc(id)
+    .delete();
+
+  console.log("Firestore Delete Sync Success:", id);
+}
     async function redisCommand(command) {
       const response = await fetch(redisUrl, {
         method: "POST",
