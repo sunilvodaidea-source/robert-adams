@@ -179,6 +179,7 @@ async function deletePostFromFirestore(id) {
           ["SADD", idsKey, id]
           
         ]);
+        await deletePostFromFirestore(id);
  await syncPostToFirestore(savedPost);
         return res.status(200).json({
           success: true,
