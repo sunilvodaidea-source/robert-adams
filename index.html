@@ -338,7 +338,7 @@ async function loadPosts(){
       fixMobileHeader();
     }, 500);
 
-    console.log("Posts loaded:", snapshot.size);
+    console.log("Redis Posts loaded:", data.posts.length);
 
   }catch(e){
     console.error("Load Posts Error:", e);
