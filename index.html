@@ -329,20 +329,7 @@ async function loadPosts(){
       });
     }
  
-    updateAdminStats();
- 
-    setTimeout(function(){
-      isLoading = false;
-      fixMobileHeader();
-    }, 500);
- 
-    console.log("Redis Posts loaded:", data.posts.length);
- 
-  }catch(e){
-    console.error("Redis Load Error:", e);
-    alert("Redis ಪೋಸ್ಟ್ ಲೋಡ್ ಆಗಲಿಲ್ಲ: " + e.message);
-  }
-}
+    
 
     updateAdminStats();
 
