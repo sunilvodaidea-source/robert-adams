@@ -179,32 +179,23 @@ async function deletePostFromFirestore(id) {
           ["SADD", idsKey, id]
           
         ]);
-       let firestoreSynced = false;
+      let firestoreSynced = false;
 
 try {
-  await deletePostFromFirestore(id);
+  await syncPostToFirestore(savedPost);
   firestoreSynced = true;
 } catch (syncError) {
-  console.error("Firestore Delete Sync Failed:", syncError);
+  console.error("Firestore Sync Failed:", syncError);
 }
 
 return res.status(200).json({
   success: true,
-  action: "deleted",
+  action: "upsert",
   id,
-  redisDeleted: true,
-  firestoreSynced: firestoreSynced
+  firestoreSynced
 });
 
-      // DELETE ONE POST
-      if (body.action === "delete") {
-        const id = body.id;
-
-        if (!id || typeof id !== "string") {
-          return res.status(400).json({
-            error: "Post ID missing"
-          });
-        }
+} // upsert block ಮುಕ್ತಾಯ
 
         await redisPipeline([
           ["DEL", postPrefix + id],
