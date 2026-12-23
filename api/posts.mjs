@@ -197,33 +197,37 @@ return res.status(200).json({
 
 } // upsert block ಮುಕ್ತಾಯ
 
-        await redisPipeline([
-          ["DEL", postPrefix + id],
-          ["SREM", idsKey, id]
-        ]);
+// DELETE ONE POST
+if (body.action === "delete") {
 
-        return res.status(200).json({
-          success: true,
-          action: "deleted",
-          id
-        });
-      }
+  const id = body.id;
 
-      return res.status(400).json({
-        error: "Unknown action"
-      });
-    }
-
-    return res.status(405).json({
-      error: "Method not allowed"
-    });
-
-  } catch (error) {
-    console.error("Posts API error:", error);
-
-    return res.status(500).json({
-      error: "Server error",
-      details: error.message
+  if (!id || typeof id !== "string") {
+    return res.status(400).json({
+      error: "Post ID missing"
     });
   }
-}
+
+  await redisPipeline([
+    ["DEL", postPrefix + id],
+    ["SREM", idsKey, id]
+  ]);
+
+  let firestoreSynced = false;
+
+  try {
+    await deletePostFromFirestore(id);
+    firestoreSynced = true;
+  } catch (syncError) {
+    console.error("Firestore Delete Sync Failed:", syncError);
+  }
+
+  return res.status(200).json({
+    success: true,
+    action: "deleted",
+    id,
+    redisDeleted: true,
+    firestoreSynced
+  });
+
+} // delete block ಮುಕ್ತಾಯ
