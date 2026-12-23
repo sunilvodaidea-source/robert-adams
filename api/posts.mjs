@@ -99,33 +99,162 @@ async function deletePostFromFirestore(id) {
       return data.map(item => item.result);
     }
 
-    // READ ALL POSTS FROM REDIS
-    if (req.method === "GET") {
-      const ids = await redisCommand(["SMEMBERS", idsKey]);
+    
+// READ POSTS FROM REDIS + AUTO RECOVERY
+if (req.method === "GET") {
 
-      if (!Array.isArray(ids) || ids.length === 0) {
-        return res.status(200).json({
-          storage: "Redis",
-          count: 0,
-          posts: []
-        });
-      }
+  // 1. Read Redis IDs
+  const ids = await redisCommand(["SMEMBERS", idsKey]);
 
-      const posts = [];
+  const redisPosts = new Map();
 
-      for (let start = 0; start < ids.length; start += 50) {
-        const batch = ids.slice(start, start + 50);
+  // 2. Load existing Redis posts
+  if (Array.isArray(ids) && ids.length > 0) {
 
-        const results = await redisPipeline(
-          batch.map(id => ["GET", postPrefix + id])
-        );
+    for (let start = 0; start < ids.length; start += 50) {
 
-        for (const value of results) {
-          if (value) {
-            posts.push(JSON.parse(value));
+      const batch = ids.slice(start, start + 50);
+
+      const results = await redisPipeline(
+        batch.map(id => ["GET", postPrefix + id])
+      );
+
+      for (let i = 0; i < batch.length; i++) {
+
+        const value = results[i];
+
+        if (value) {
+          const post = JSON.parse(value);
+
+          if (post && post.id) {
+            redisPosts.set(post.id, post);
           }
         }
       }
+    }
+  }
+
+  // 3. Check Firestore backup
+  const snapshot = await firestore
+    .collection("robertPosts")
+    .get();
+
+  let recovered = 0;
+
+  const missing = snapshot.docs.filter(
+    doc => !redisPosts.has(doc.id)
+  );
+
+  // 4. Recover missing posts in batches
+  for (let start = 0; start < missing.length; start += 50) {
+
+    const batch = missing.slice(start, start + 50);
+
+    // Check whether Redis already has these keys
+    const existing = await redisPipeline(
+      batch.map(doc => ["GET", postPrefix + doc.id])
+    );
+
+    const restoreCommands = [];
+
+    for (let i = 0; i < batch.length; i++) {
+
+      const doc = batch[i];
+
+      if (existing[i]) {
+
+        // Preserve existing Redis version
+        const post = JSON.parse(existing[i]);
+
+        if (post && post.id) {
+          redisPosts.set(post.id, post);
+        }
+
+        restoreCommands.push([
+          "SADD",
+          idsKey,
+          doc.id
+        ]);
+
+      } else {
+
+        // Recover only missing posts
+        const post = {
+          ...doc.data(),
+          id: doc.id
+        };
+
+        restoreCommands.push([
+          "SET",
+          postPrefix + doc.id,
+          JSON.stringify(post),
+          "NX"
+        ]);
+
+        restoreCommands.push([
+          "SADD",
+          idsKey,
+          doc.id
+        ]);
+      }
+    }
+
+    if (restoreCommands.length > 0) {
+
+      const results = await redisPipeline(restoreCommands);
+
+      for (let i = 0; i < batch.length; i++) {
+
+        if (existing[i]) {
+          continue;
+        }
+
+        const setResult = results[i * 2];
+
+        if (setResult === "OK") {
+
+          const post = {
+            ...batch[i].data(),
+            id: batch[i].id
+          };
+
+          redisPosts.set(post.id, post);
+          recovered++;
+
+        } else {
+
+          // Another request may have restored it first
+          const value = await redisCommand([
+            "GET",
+            postPrefix + batch[i].id
+          ]);
+
+          if (value) {
+            const post = JSON.parse(value);
+
+            if (post && post.id) {
+              redisPosts.set(post.id, post);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const posts = Array.from(redisPosts.values());
+
+  console.log("Redis Auto Recovery:", recovered);
+  console.log("Total Posts:", posts.length);
+
+  return res.status(200).json({
+    storage: "Redis",
+    backup: "Firestore",
+    count: posts.length,
+    recovered,
+    posts
+  });
+}
+
 
       return res.status(200).json({
         storage: "Redis",
