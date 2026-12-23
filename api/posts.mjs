@@ -136,7 +136,9 @@ async function deletePostFromFirestore(id) {
 
     // ONLY ADMIN CAN WRITE OR DELETE
     if (req.method === "POST") {
+
       const authHeader = req.headers.authorization || "";
+
       const idToken = authHeader.startsWith("Bearer ")
         ? authHeader.slice(7)
         : "";
@@ -146,6 +148,114 @@ async function deletePostFromFirestore(id) {
           error: "Login required"
         });
       }
+
+      const decoded = await getAuth().verifyIdToken(idToken);
+
+      if (decoded.email !== "sunilvodaidea@gmail.com") {
+        return res.status(403).json({
+          error: "Admin only"
+        });
+      }
+
+      const body = req.body || {};
+
+      // SAVE OR UPDATE
+      if (body.action === "upsert") {
+
+        const post = body.post;
+
+        if (!post || typeof post !== "object") {
+          return res.status(400).json({
+            error: "Post data missing"
+          });
+        }
+
+        const id = post.id || randomUUID();
+
+        const savedPost = {
+          ...post,
+          id
+        };
+
+        await redisPipeline([
+          ["SET", postPrefix + id, JSON.stringify(savedPost)],
+          ["SADD", idsKey, id]
+        ]);
+
+        let firestoreSynced = false;
+
+        try {
+          await syncPostToFirestore(savedPost);
+          firestoreSynced = true;
+        } catch (syncError) {
+          console.error("Firestore Sync Failed:", syncError);
+        }
+
+        return res.status(200).json({
+          success: true,
+          action: "upsert",
+          id,
+          firestoreSynced
+        });
+
+      } // UPSERT END
+
+
+      // DELETE POST
+      if (body.action === "delete") {
+
+        const id = body.id;
+
+        if (!id || typeof id !== "string") {
+          return res.status(400).json({
+            error: "Post ID missing"
+          });
+        }
+
+        await redisPipeline([
+          ["DEL", postPrefix + id],
+          ["SREM", idsKey, id]
+        ]);
+
+        let firestoreSynced = false;
+
+        try {
+          await deletePostFromFirestore(id);
+          firestoreSynced = true;
+        } catch (syncError) {
+          console.error("Firestore Delete Sync Failed:", syncError);
+        }
+
+        return res.status(200).json({
+          success: true,
+          action: "deleted",
+          id,
+          redisDeleted: true,
+          firestoreSynced
+        });
+
+      } // DELETE END
+
+      return res.status(400).json({
+        error: "Unknown action"
+      });
+
+    } // POST END
+
+
+    return res.status(405).json({
+      error: "Method not allowed"
+    });
+
+  } catch (error) {
+
+    console.error("Posts API error:", error);
+
+    return res.status(500).json({
+      error: "Server error",
+      details: error.message
+    });
+
 
       const decoded = await getAuth().verifyIdToken(idToken);
 
