@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { initializeApp, cert, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+
 export default async function handler(req, res) {
   try {
     const url = process.env.UPSTASH_REDIS_REST_URL;
@@ -28,35 +29,31 @@ export default async function handler(req, res) {
         credential: cert(serviceAccount)
       });
     }
-const firestore = getFirestore();
-    // Redis Master -> Firestore Slave
-async function syncPostToFirestore(post) {
-  if (!post || !post.id) {
-    throw new Error("Post ID missing for Firestore sync");
-  }
 
-  const { id, ...postData } = post;
+    const firestore = getFirestore();
 
-  await firestore
-    .collection("robertPosts")
-    .doc(id)
-    .set(postData);
+    // FIRESTORE SYNC
+    async function syncPostToFirestore(post) {
+      if (!post || !post.id) {
+        throw new Error("Post ID missing");
+      }
 
-  console.log("Firestore Sync Success:", id);
-}
-    // Firestore Slave Delete Sync
-async function deletePostFromFirestore(id) {
-  if (!id || typeof id !== "string") {
-    throw new Error("Post ID missing");
-  }
+      const { id, ...postData } = post;
 
-  await firestore
-    .collection("robertPosts")
-    .doc(id)
-    .delete();
+      await firestore
+        .collection("robertPosts")
+        .doc(id)
+        .set(postData);
+    }
 
-  console.log("Firestore Delete Sync Success:", id);
-}
+    async function deletePostFromFirestore(id) {
+      await firestore
+        .collection("robertPosts")
+        .doc(id)
+        .delete();
+    }
+
+    // REDIS COMMAND
     async function redisCommand(command) {
       const response = await fetch(redisUrl, {
         method: "POST",
@@ -76,6 +73,7 @@ async function deletePostFromFirestore(id) {
       return data.result;
     }
 
+    // REDIS PIPELINE
     async function redisPipeline(commands) {
       const response = await fetch(redisUrl + "/pipeline", {
         method: "POST",
@@ -93,177 +91,152 @@ async function deletePostFromFirestore(id) {
       }
 
       for (const item of data) {
-        if (item.error) throw new Error(item.error);
+        if (item.error) {
+          throw new Error(item.error);
+        }
       }
 
       return data.map(item => item.result);
     }
 
-    
-// READ POSTS FROM REDIS + AUTO RECOVERY
-if (req.method === "GET") {
+    // ==================================
+    // GET: REDIS + FIRESTORE AUTO RECOVERY
+    // ==================================
 
-  // 1. Read Redis IDs
-  const ids = await redisCommand(["SMEMBERS", idsKey]);
+    if (req.method === "GET") {
 
-  const redisPosts = new Map();
+      const ids = await redisCommand([
+        "SMEMBERS",
+        idsKey
+      ]);
 
-  // 2. Load existing Redis posts
-  if (Array.isArray(ids) && ids.length > 0) {
+      const redisPosts = new Map();
 
-    for (let start = 0; start < ids.length; start += 50) {
+      // Read Redis posts
+      if (Array.isArray(ids) && ids.length > 0) {
 
-      const batch = ids.slice(start, start + 50);
+        for (let start = 0; start < ids.length; start += 50) {
 
-      const results = await redisPipeline(
-        batch.map(id => ["GET", postPrefix + id])
-      );
+          const batch = ids.slice(start, start + 50);
 
-      for (let i = 0; i < batch.length; i++) {
+          const results = await redisPipeline(
+            batch.map(id => [
+              "GET",
+              postPrefix + id
+            ])
+          );
 
-        const value = results[i];
+          for (const value of results) {
 
-        if (value) {
-          const post = JSON.parse(value);
+            if (value) {
+              const post = JSON.parse(value);
 
-          if (post && post.id) {
-            redisPosts.set(post.id, post);
-          }
-        }
-      }
-    }
-  }
-
-  // 3. Check Firestore backup
-  const snapshot = await firestore
-    .collection("robertPosts")
-    .get();
-
-  let recovered = 0;
-
-  const missing = snapshot.docs.filter(
-    doc => !redisPosts.has(doc.id)
-  );
-
-  // 4. Recover missing posts in batches
-  for (let start = 0; start < missing.length; start += 50) {
-
-    const batch = missing.slice(start, start + 50);
-
-    // Check whether Redis already has these keys
-    const existing = await redisPipeline(
-      batch.map(doc => ["GET", postPrefix + doc.id])
-    );
-
-    const restoreCommands = [];
-
-    for (let i = 0; i < batch.length; i++) {
-
-      const doc = batch[i];
-
-      if (existing[i]) {
-
-        // Preserve existing Redis version
-        const post = JSON.parse(existing[i]);
-
-        if (post && post.id) {
-          redisPosts.set(post.id, post);
-        }
-
-        restoreCommands.push([
-          "SADD",
-          idsKey,
-          doc.id
-        ]);
-
-      } else {
-
-        // Recover only missing posts
-        const post = {
-          ...doc.data(),
-          id: doc.id
-        };
-
-        restoreCommands.push([
-          "SET",
-          postPrefix + doc.id,
-          JSON.stringify(post),
-          "NX"
-        ]);
-
-        restoreCommands.push([
-          "SADD",
-          idsKey,
-          doc.id
-        ]);
-      }
-    }
-
-    if (restoreCommands.length > 0) {
-
-      const results = await redisPipeline(restoreCommands);
-
-      for (let i = 0; i < batch.length; i++) {
-
-        if (existing[i]) {
-          continue;
-        }
-
-        const setResult = results[i * 2];
-
-        if (setResult === "OK") {
-
-          const post = {
-            ...batch[i].data(),
-            id: batch[i].id
-          };
-
-          redisPosts.set(post.id, post);
-          recovered++;
-
-        } else {
-
-          // Another request may have restored it first
-          const value = await redisCommand([
-            "GET",
-            postPrefix + batch[i].id
-          ]);
-
-          if (value) {
-            const post = JSON.parse(value);
-
-            if (post && post.id) {
-              redisPosts.set(post.id, post);
+              if (post && post.id) {
+                redisPosts.set(post.id, post);
+              }
             }
           }
         }
       }
-    }
-  }
 
-  const posts = Array.from(redisPosts.values());
+      // Read Firestore backup
+      const snapshot = await firestore
+        .collection("robertPosts")
+        .get();
 
-  console.log("Redis Auto Recovery:", recovered);
-  console.log("Total Posts:", posts.length);
+      const missing = snapshot.docs.filter(
+        doc => !redisPosts.has(doc.id)
+      );
 
-  return res.status(200).json({
-    storage: "Redis",
-    backup: "Firestore",
-    count: posts.length,
-    recovered,
-    posts
-  });
-}
+      let recovered = 0;
 
+      // Recover missing posts only
+      for (let start = 0; start < missing.length; start += 50) {
+
+        const batch = missing.slice(start, start + 50);
+
+        const existing = await redisPipeline(
+          batch.map(doc => [
+            "GET",
+            postPrefix + doc.id
+          ])
+        );
+
+        const commands = [];
+
+        for (let i = 0; i < batch.length; i++) {
+
+          const doc = batch[i];
+
+          if (!existing[i]) {
+
+            const post = {
+              ...doc.data(),
+              id: doc.id
+            };
+
+            commands.push([
+              "SET",
+              postPrefix + doc.id,
+              JSON.stringify(post),
+              "NX"
+            ]);
+          }
+
+          commands.push([
+            "SADD",
+            idsKey,
+            doc.id
+          ]);
+        }
+
+        if (commands.length > 0) {
+          await redisPipeline(commands);
+        }
+
+        // Read restored/current Redis versions
+        const restored = await redisPipeline(
+          batch.map(doc => [
+            "GET",
+            postPrefix + doc.id
+          ])
+        );
+
+        for (let i = 0; i < batch.length; i++) {
+
+          if (restored[i]) {
+
+            const post = JSON.parse(restored[i]);
+
+            if (post && post.id) {
+              redisPosts.set(post.id, post);
+
+              if (!existing[i]) {
+                recovered++;
+              }
+            }
+          }
+        }
+      }
+
+      const posts = Array.from(redisPosts.values());
+
+      console.log("Redis Auto Recovery:", recovered);
+      console.log("Total Posts:", posts.length);
 
       return res.status(200).json({
         storage: "Redis",
+        backup: "Firestore",
         count: posts.length,
+        recovered,
         posts
       });
     }
 
-    // ONLY ADMIN CAN WRITE OR DELETE
+    // ==================================
+    // POST: ADMIN ONLY
+    // ==================================
+
     if (req.method === "POST") {
 
       const authHeader = req.headers.authorization || "";
@@ -316,8 +289,8 @@ if (req.method === "GET") {
         try {
           await syncPostToFirestore(savedPost);
           firestoreSynced = true;
-        } catch (syncError) {
-          console.error("Firestore Sync Failed:", syncError);
+        } catch (error) {
+          console.error("Firestore Sync Failed:", error);
         }
 
         return res.status(200).json({
@@ -326,11 +299,9 @@ if (req.method === "GET") {
           id,
           firestoreSynced
         });
+      }
 
-      } // UPSERT END
-
-
-      // DELETE POST
+      // DELETE
       if (body.action === "delete") {
 
         const id = body.id;
@@ -351,8 +322,8 @@ if (req.method === "GET") {
         try {
           await deletePostFromFirestore(id);
           firestoreSynced = true;
-        } catch (syncError) {
-          console.error("Firestore Delete Sync Failed:", syncError);
+        } catch (error) {
+          console.error("Firestore Delete Failed:", error);
         }
 
         return res.status(200).json({
@@ -362,15 +333,12 @@ if (req.method === "GET") {
           redisDeleted: true,
           firestoreSynced
         });
-
-      } // DELETE END
+      }
 
       return res.status(400).json({
         error: "Unknown action"
       });
-
-    } // POST END
-
+    }
 
     return res.status(405).json({
       error: "Method not allowed"
@@ -384,7 +352,5 @@ if (req.method === "GET") {
       error: "Server error",
       details: error.message
     });
-
-  } // Main try/catch END
-
-} // Handler END
+  }
+}
